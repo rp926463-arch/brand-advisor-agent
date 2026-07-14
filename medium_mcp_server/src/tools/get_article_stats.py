@@ -1,5 +1,6 @@
-import structlog
 from typing import Any
+
+import structlog
 
 from medium_mcp_server.src.client.medium_api import medium_client
 

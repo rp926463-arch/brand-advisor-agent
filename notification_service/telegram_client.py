@@ -1,5 +1,5 @@
-import structlog
 import httpx
+import structlog
 
 from notification_service.settings import settings
 

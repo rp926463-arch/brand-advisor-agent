@@ -22,7 +22,7 @@ class LinkedInAPIClient:
     async def get_profile(self, profile_url: str) -> dict[str, Any]:
         resp = await self._client.get("/", params={"username": profile_url})
         resp.raise_for_status()
-        return resp.json()
+        return dict(resp.json())
 
     async def get_posts(self, profile_urn: str, start: int = 0, count: int = 10) -> dict[str, Any]:
         resp = await self._client.get(
@@ -30,7 +30,7 @@ class LinkedInAPIClient:
             params={"username": profile_urn, "start": start},
         )
         resp.raise_for_status()
-        return resp.json()
+        return dict(resp.json())
 
     async def close(self) -> None:
         await self._client.aclose()

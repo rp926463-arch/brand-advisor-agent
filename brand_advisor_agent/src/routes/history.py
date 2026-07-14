@@ -1,7 +1,8 @@
-from typing import Any
+from typing import Any, cast
 
 import structlog
 from fastapi import APIRouter
+from langchain_core.runnables import RunnableConfig
 
 from brand_advisor_agent.src.core.storage import memory_saver
 from brand_advisor_agent.src.schema import ChatMessage
@@ -23,7 +24,7 @@ async def get_history(thread_id: str) -> list[ChatMessage]:
 
 async def _get_inmemory_history(config: dict[str, Any]) -> list[ChatMessage]:
     try:
-        checkpoint_tuple = await memory_saver.aget_tuple(config)
+        checkpoint_tuple = await memory_saver.aget_tuple(cast(RunnableConfig, config))
         if checkpoint_tuple is None:
             return []
         checkpoint = checkpoint_tuple.checkpoint
@@ -40,8 +41,8 @@ async def _get_postgres_history(thread_id: str) -> list[ChatMessage]:
 
         async with AsyncPostgresSaver.from_conn_string(settings.postgres_dsn) as saver:
             await saver.setup()
-            config = {"configurable": {"thread_id": thread_id}}
-            checkpoint_tuple = await saver.aget_tuple(config)
+            pg_config = {"configurable": {"thread_id": thread_id}}
+            checkpoint_tuple = await saver.aget_tuple(cast(RunnableConfig, pg_config))
             if checkpoint_tuple is None:
                 return []
             checkpoint = checkpoint_tuple.checkpoint
@@ -79,7 +80,11 @@ def _convert_messages(messages: list[Any]) -> list[ChatMessage]:
             ]
 
         if role == "tool":
-            tool_calls = [{"id": getattr(msg, "tool_call_id", ""), "name": getattr(msg, "name", ""), "result": content}]
+            tool_calls = [{
+                "id": getattr(msg, "tool_call_id", ""),
+                "name": getattr(msg, "name", ""),
+                "result": content,
+            }]
 
         result.append(ChatMessage(role=role, content=content, tool_calls=tool_calls))
     return result

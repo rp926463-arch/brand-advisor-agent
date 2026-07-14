@@ -3,7 +3,7 @@
 import json
 
 import httpx
-import streamlit as st
+import streamlit as st  # type: ignore[import-not-found]
 
 AGENT_URL = "http://localhost:8081/v1/stream"
 

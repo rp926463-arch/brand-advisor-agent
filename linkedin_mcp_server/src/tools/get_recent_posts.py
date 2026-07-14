@@ -1,5 +1,6 @@
-import structlog
 from typing import Any
+
+import structlog
 
 from linkedin_mcp_server.src.client.linkedin_api import linkedin_client
 from linkedin_mcp_server.src.settings import settings
@@ -11,7 +12,8 @@ async def get_linkedin_recent_posts(profile_url: str = "", count: int = 10) -> d
     """Get recent LinkedIn posts with engagement metrics (reactions, comments, shares).
 
     Args:
-        profile_url: LinkedIn profile vanity URL slug. Defaults to the configured LINKEDIN_PROFILE_URL.
+        profile_url: LinkedIn profile vanity URL slug.
+            Defaults to configured LINKEDIN_PROFILE_URL.
         count: Number of posts to retrieve. Defaults to 10.
     """
     profile_url = profile_url or settings.linkedin_profile_url

@@ -15,7 +15,7 @@ async function start() {
   await app.register(fastifyCors, { origin: true });
   await app.register(apiRoutes);
 
-  const distDir = resolve(__dirname, "../dist/client");
+  const distDir = resolve(__dirname, "../client");
   if (existsSync(distDir)) {
     await app.register(fastifyStatic, {
       root: distDir,

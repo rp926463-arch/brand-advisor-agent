@@ -49,7 +49,8 @@ Five services orchestrated by Docker Compose:
 
 - Python 3.12+, [uv](https://docs.astral.sh/uv/)
 - Node.js 22+, npm
-- Docker or Podman
+- Docker ([install](https://docs.docker.com/get-docker/)) or Podman ([install](https://podman.io/docs/installation))
+  - **macOS Podman users:** run `podman machine start` before `make container`
 
 ### 1. Clone and install
 
@@ -82,7 +83,12 @@ Edit `.env` and fill in:
 **Option A — Docker Compose (recommended)**
 
 ```bash
-make container      # starts all 5 services
+# Docker
+docker compose up --build
+
+# Podman (start the VM first on macOS)
+podman machine start        # macOS only
+make container              # podman compose up --build
 ```
 
 Open **http://localhost:8080** to use the chat UI.

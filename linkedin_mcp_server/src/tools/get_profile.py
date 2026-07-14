@@ -1,5 +1,6 @@
-import structlog
 from typing import Any
+
+import structlog
 
 from linkedin_mcp_server.src.client.linkedin_api import linkedin_client
 from linkedin_mcp_server.src.settings import settings
@@ -11,7 +12,8 @@ async def get_linkedin_profile(profile_url: str = "") -> dict[str, Any]:
     """Retrieve LinkedIn profile information including headline, location, and follower count.
 
     Args:
-        profile_url: LinkedIn profile vanity URL slug. Defaults to the configured LINKEDIN_PROFILE_URL.
+        profile_url: LinkedIn profile vanity URL slug.
+            Defaults to configured LINKEDIN_PROFILE_URL.
     """
     profile_url = profile_url or settings.linkedin_profile_url
     try:

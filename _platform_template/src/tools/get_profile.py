@@ -1,7 +1,8 @@
 """Example tool — replace with your platform-specific implementation."""
 
-import structlog
 from typing import Any
+
+import structlog
 
 logger = structlog.get_logger(__name__)
 

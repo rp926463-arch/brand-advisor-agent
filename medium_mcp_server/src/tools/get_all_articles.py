@@ -1,7 +1,7 @@
 import asyncio
+from typing import Any
 
 import structlog
-from typing import Any
 
 from medium_mcp_server.src.client.medium_api import medium_client
 from medium_mcp_server.src.settings import settings

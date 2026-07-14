@@ -1,5 +1,6 @@
 import json
 from datetime import date
+from typing import Any
 
 import httpx
 import psycopg
@@ -10,7 +11,9 @@ from notification_service.settings import settings
 logger = structlog.get_logger(__name__)
 
 
-async def _call_mcp_tool(server_url: str, tool_name: str, args: dict) -> dict | None:  # type: ignore[type-arg]
+async def _call_mcp_tool(
+    server_url: str, tool_name: str, args: dict[str, str],
+) -> dict[str, Any] | None:
     """Call an MCP tool via the server's HTTP endpoint."""
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -29,17 +32,17 @@ async def _call_mcp_tool(server_url: str, tool_name: str, args: dict) -> dict | 
                 content = result["result"].get("content", [])
                 if content and isinstance(content[0], dict):
                     text = content[0].get("text", "{}")
-                    return json.loads(text)
+                    return dict(json.loads(text))
             return None
     except Exception as e:
         logger.error("MCP tool call failed", tool=tool_name, error=str(e))
         return None
 
 
-async def snapshot_metrics() -> dict[str, dict]:  # type: ignore[type-arg]
+async def snapshot_metrics() -> dict[str, dict[str, Any]]:
     """Fetch metrics from both platforms and store daily snapshots."""
     today = date.today().isoformat()
-    results: dict[str, dict] = {}  # type: ignore[type-arg]
+    results: dict[str, dict[str, Any]] = {}
 
     medium_profile = await _call_mcp_tool(
         settings.medium_mcp_url, "get_user_profile", {}

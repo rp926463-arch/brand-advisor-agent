@@ -1,10 +1,9 @@
-import asyncio
 import random
 from datetime import datetime
 
 import structlog
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from apscheduler.triggers.cron import CronTrigger
+from apscheduler.schedulers.asyncio import AsyncIOScheduler  # type: ignore[import-untyped]
+from apscheduler.triggers.cron import CronTrigger  # type: ignore[import-untyped]
 
 from notification_service.metrics_collector import snapshot_metrics
 from notification_service.telegram_client import send_telegram_message

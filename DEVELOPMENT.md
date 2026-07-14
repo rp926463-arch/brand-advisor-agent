@@ -50,37 +50,93 @@ brand-advisor/
 
 ## Getting Started
 
-### 1. Install Python dependencies
+### 1. Install container runtime
+
+You need either **Docker** or **Podman**. The Makefile defaults to `podman compose`; if you use Docker, edit the Makefile or run `docker compose` directly.
+
+**Docker (recommended for most setups):**
+
+```bash
+# macOS
+brew install --cask docker
+# then launch Docker Desktop from Applications
+
+# Linux (Ubuntu/Fedora)
+sudo dnf install docker-ce docker-compose-plugin   # Fedora
+sudo apt install docker.io docker-compose-v2        # Ubuntu
+sudo systemctl start docker
+sudo usermod -aG docker $USER                       # run without sudo (re-login required)
+```
+
+**Podman (rootless alternative, used in Red Hat/Fedora):**
+
+```bash
+# macOS
+brew install podman podman-compose
+podman machine init --cpus 4 --memory 4096          # create Linux VM (first time only)
+podman machine start                                 # start VM (required before every session)
+
+# Linux (Fedora — pre-installed, just add compose)
+sudo dnf install podman-compose
+
+# Linux (Ubuntu)
+sudo apt install podman podman-compose
+```
+
+> **macOS Podman note:** Podman runs containers inside a Linux VM. If you see
+> `Cannot connect to Podman`, run `podman machine start` first. The VM persists
+> across reboots but doesn't auto-start — you need to start it each session.
+
+**Verify your setup:**
+
+```bash
+# Docker
+docker run --rm hello-world
+
+# Podman
+podman machine start        # macOS only
+podman run --rm hello-world
+```
+
+### 2. Install Python dependencies
 
 ```bash
 make install
 ```
 
-### 2. Install UI dependencies
+### 3. Install UI dependencies
 
 ```bash
 make install-ui
 ```
 
-### 3. Configure environment
+### 4. Configure environment
 
 ```bash
 cp .env.example .env
 # Fill in API keys — see README.md for details
 ```
 
-### 4. Start development
+### 5. Start development
 
 **Full stack (containers):**
 
 ```bash
-make container          # podman compose up --build
+# Using Podman (default in Makefile)
+podman machine start        # macOS only — start the VM first
+make container              # podman compose up --build
+
+# Using Docker
+docker compose up --build
 ```
+
+All 5 services start: PostgreSQL, Medium MCP, Agent, UI, Notifications.
+Open **http://localhost:8080** for the chat UI.
 
 **Local development (separate terminals):**
 
 ```bash
-# Terminal 1 — Database
+# Terminal 1 — Database (using docker or podman)
 docker run -d --name ba-postgres -p 5432:5432 \
   -e POSTGRES_USER=brand_advisor \
   -e POSTGRES_PASSWORD=brand_advisor_dev \
@@ -98,6 +154,19 @@ make local-ui           # Vite on :5173, BFF on :8080
 
 # Terminal 5 (optional) — Notification service
 make local-notifier
+```
+
+Open **http://localhost:5173** for the dev UI (with hot reload).
+
+### Stopping services
+
+```bash
+# Containers
+docker compose down         # or: podman compose down
+make container-down         # uses podman
+
+# Local postgres
+docker rm -f ba-postgres
 ```
 
 ## Service Architecture
