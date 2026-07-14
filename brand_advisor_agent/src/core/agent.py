@@ -24,12 +24,16 @@ def _build_chat_model() -> ChatGoogleGenerativeAI:
     )
 
 
-def _get_checkpointer() -> BaseCheckpointSaver:  # type: ignore[type-arg]
+@asynccontextmanager
+async def _get_checkpointer() -> AsyncIterator[BaseCheckpointSaver]:  # type: ignore[type-arg]
     if settings.use_inmemory_saver:
-        return memory_saver
-    from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+        yield memory_saver
+    else:
+        from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-    return AsyncPostgresSaver.from_conn_string(settings.postgres_dsn)
+        async with AsyncPostgresSaver.from_conn_string(settings.postgres_dsn) as saver:
+            await saver.setup()
+            yield saver
 
 
 @asynccontextmanager
@@ -37,35 +41,27 @@ async def get_brand_advisor_agent() -> AsyncIterator[Any]:
     mcp_configs = settings.get_mcp_server_configs()
     platform_names = settings.get_platform_names()
 
-    try:
-        async with MultiServerMCPClient(mcp_configs) as client:
-            tools = client.get_tools()
+    async with _get_checkpointer() as checkpointer:
+        tools = []
+        try:
+            client = MultiServerMCPClient(mcp_configs)
+            tools = await client.get_tools()
             logger.info(
                 "MCP tools loaded",
                 tool_count=len(tools),
                 platforms=platform_names,
             )
-
-            llm = _build_chat_model()
-            checkpointer = _get_checkpointer()
-            agent = create_react_agent(
-                model=llm,
-                tools=tools,
-                prompt=get_system_prompt(platform_names),
-                checkpointer=checkpointer,
+        except Exception as e:
+            logger.warning(
+                "MCP connection failed, running without tools",
+                error=str(e),
+                platforms=platform_names,
             )
-            yield agent
-    except Exception as e:
-        logger.warning(
-            "MCP connection failed, running without tools",
-            error=str(e),
-            platforms=platform_names,
-        )
+
         llm = _build_chat_model()
-        checkpointer = _get_checkpointer()
         agent = create_react_agent(
             model=llm,
-            tools=[],
+            tools=tools,
             prompt=get_system_prompt(platform_names),
             checkpointer=checkpointer,
         )

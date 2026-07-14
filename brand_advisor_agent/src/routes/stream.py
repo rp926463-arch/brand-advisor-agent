@@ -25,10 +25,20 @@ async def _message_generator(request: StreamRequest) -> AsyncGenerator[str, None
                 stream_mode="messages",
             ):
                 msg, metadata = event
-                if msg.content and hasattr(msg, "type") and msg.type == "ai":
+                if not msg.content or not hasattr(msg, "type"):
+                    continue
+                if msg.type not in ("ai", "AIMessageChunk"):
+                    continue
+                content = msg.content
+                if isinstance(content, list):
+                    content = "".join(
+                        part.get("text", "") if isinstance(part, dict) else str(part)
+                        for part in content
+                    )
+                if content:
                     chunk = json.dumps({
                         "type": "token",
-                        "content": msg.content,
+                        "content": content,
                         "thread_id": thread_id,
                     })
                     yield f"data: {chunk}\n\n"

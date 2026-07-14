@@ -11,7 +11,7 @@ class Settings(BaseSettings):
 
     # LLM — Gemini Pro
     google_api_key: str = Field(default="", alias="GOOGLE_API_KEY")
-    llm_model: str = Field(default="gemini-2.5-flash", alias="LLM_MODEL")
+    llm_model: str = Field(default="gemini-3.1-flash-lite-preview", alias="LLM_MODEL")
     llm_temperature: float = Field(default=0.3, alias="LLM_TEMPERATURE")
 
     # Platform MCP servers — JSON array supporting two transport types:

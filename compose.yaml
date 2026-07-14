@@ -43,7 +43,7 @@ services:
     environment:
       AGENT_HOST: "0.0.0.0"
       AGENT_PORT: "8081"
-      MCP_SERVERS: '[{"name":"medium","url":"http://medium-mcp-server:5001/mcp/","transport":"streamable_http"},{"name":"linkedin","transport":"stdio","command":"npx","args":["-y","@pegasusheavy/linkedin-mcp"]}]'
+      MCP_SERVERS: '[{"name":"medium","url":"http://medium-mcp-server:5001/mcp/","transport":"streamable_http"}]'
       POSTGRES_HOST: postgres
       USE_INMEMORY_SAVER: "false"
     ports:
