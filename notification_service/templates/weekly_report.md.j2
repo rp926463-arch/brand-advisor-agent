@@ -1,0 +1,17 @@
+*📊 Weekly Brand Report*
+_{{ report_date }}_
+
+*Medium*
+• Followers: {{ medium_followers }} ({{ medium_delta }})
+• Articles published this week: {{ medium_articles_count }}
+{% if medium_top_article %}• Best performing: "{{ medium_top_article.title }}" ({{ medium_top_article.claps }} claps){% endif %}
+
+*LinkedIn*
+• Followers: {{ linkedin_followers }} ({{ linkedin_delta }})
+• Posts published this week: {{ linkedin_posts_count }}
+{% if linkedin_top_post %}• Best performing: {{ linkedin_top_post.reactions }} reactions{% endif %}
+
+*Action Items*
+{% for item in action_items %}• {{ item }}
+{% endfor %}
+_Open your Brand Advisor for detailed analysis._

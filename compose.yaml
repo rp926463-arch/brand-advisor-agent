@@ -1,0 +1,90 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: brand_advisor
+      POSTGRES_PASSWORD: brand_advisor_dev
+      POSTGRES_DB: brand_advisor
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brand_advisor"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  medium-mcp-server:
+    build:
+      context: .
+      dockerfile: Containerfile.mcp
+      args:
+        MCP_PACKAGE: medium_mcp_server
+    env_file: .env
+    environment:
+      MEDIUM_MCP_HOST: "0.0.0.0"
+      MEDIUM_MCP_PORT: "5001"
+    ports:
+      - "5001:5001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  linkedin-mcp-server:
+    build:
+      context: .
+      dockerfile: Containerfile.mcp
+      args:
+        MCP_PACKAGE: linkedin_mcp_server
+    env_file: .env
+    environment:
+      LINKEDIN_MCP_HOST: "0.0.0.0"
+      LINKEDIN_MCP_PORT: "5002"
+    ports:
+      - "5002:5002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  brand-advisor-agent:
+    build:
+      context: .
+      dockerfile: Containerfile.agent
+    env_file: .env
+    environment:
+      AGENT_HOST: "0.0.0.0"
+      AGENT_PORT: "8081"
+      MCP_SERVERS: '[{"name":"medium","url":"http://medium-mcp-server:5001/mcp/"},{"name":"linkedin","url":"http://linkedin-mcp-server:5002/mcp/"}]'
+      POSTGRES_HOST: postgres
+      USE_INMEMORY_SAVER: "false"
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      medium-mcp-server:
+        condition: service_started
+      linkedin-mcp-server:
+        condition: service_started
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: Containerfile.notifier
+    env_file: .env
+    environment:
+      MEDIUM_MCP_SERVER_URL: "http://medium-mcp-server:5001/mcp/"
+      LINKEDIN_MCP_SERVER_URL: "http://linkedin-mcp-server:5002/mcp/"
+      POSTGRES_HOST: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+      medium-mcp-server:
+        condition: service_started
+      linkedin-mcp-server:
+        condition: service_started
+
+volumes:
+  pgdata:
