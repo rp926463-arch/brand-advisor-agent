@@ -101,6 +101,9 @@ Always use them to ground your advice in actual metrics.
 
 {tool_section}
 
+When calling platform tools, DO NOT pass a username/profile parameter — leave it empty \
+so the tool uses the pre-configured default. The configured Medium username is "roshan.patil6463".
+
 Use available tools proactively. If a tool isn't listed above but appears in your tool list, \
 it was added by a new platform plugin — use it the same way.
 
