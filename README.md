@@ -13,33 +13,30 @@ AI-powered personal brand growth system that monitors your LinkedIn and Medium p
 ┌─────────────────────┐       MCP (HTTP)       ┌──────────────────┐
 │  Brand Advisor Agent │──────────────────────►│ Medium MCP Server │ :5001
 │  (LangGraph + Gemini)│                        │ (FastMCP)         │
-│  Port 8081           │──────┐                 └────────┬──────────┘
-└─────────┬────────────┘      │                          │ RapidAPI
-          │                   │                          v
-          │ PostgreSQL        │              Unofficial Medium API
-          v                   │
-┌─────────────────────┐       │  MCP (HTTP)  ┌──────────────────┐
-│     PostgreSQL       │       └────────────►│ LinkedIn MCP Srvr │ :5002
-│  - checkpoints       │                     │ (FastMCP)         │
-│  - metrics_snapshots │                     └────────┬──────────┘
-│  - article_metrics   │                              │ RapidAPI
-│  - content_calendar  │                              v
-└─────────────────────┘                    LinkedIn Data API
-
-                            ┌──────────────────┐
-                            │ Notification Svc  │
-                            │ APScheduler +     │
-                            │ Telegram Bot API  │
-                            └──────────────────┘
+│  Port 8081           │                        └────────┬──────────┘
+│                      │                                 │ RapidAPI
+│  ┌────────────────┐  │                                 v
+│  │ linkedin-mcp   │  │                     Unofficial Medium API
+│  │ (stdio, npx)   │  │
+│  └────────────────┘  │
+└─────────┬────────────┘
+          │ PostgreSQL
+          v
+┌─────────────────────┐     ┌──────────────────┐
+│     PostgreSQL       │     │ Notification Svc  │
+│  - checkpoints       │     │ APScheduler +     │
+│  - metrics_snapshots │     │ Telegram Bot API  │
+│  - article_metrics   │     └──────────────────┘
+│  - content_calendar  │
+└─────────────────────┘
 ```
 
-Five services orchestrated by Docker Compose:
+Four services orchestrated by Docker Compose:
 
 | Service | Port | Purpose |
 |---------|------|---------|
-| **Brand Advisor Agent** | 8081 | LangGraph ReAct agent with Gemini Pro, SSE streaming API |
+| **Brand Advisor Agent** | 8081 | LangGraph ReAct agent with Gemini Pro, SSE streaming. Runs [linkedin-mcp](https://github.com/quinnjr/linkedin-mcp) as stdio subprocess for LinkedIn access via official API. |
 | **Medium MCP Server** | 5001 | 4 MCP tools for Medium analytics via RapidAPI |
-| **LinkedIn MCP Server** | 5002 | 3 MCP tools for LinkedIn analytics via RapidAPI |
 | **Notification Service** | — | Telegram reminders (daily post/engage, weekly report) |
 | **PostgreSQL** | 5432 | Conversation checkpoints + metrics tracking |
 
@@ -70,7 +67,9 @@ Edit `.env` and fill in:
 | Key | Where to get it |
 |-----|----------------|
 | `GOOGLE_API_KEY` | [Google AI Studio](https://aistudio.google.com) |
-| `RAPIDAPI_KEY` | [RapidAPI](https://rapidapi.com) — subscribe to [Medium API](https://rapidapi.com/nishujain199719-vgIfuFHZxVZ/api/medium2) and [LinkedIn Data API](https://rapidapi.com/rockapis-rockapis-default/api/linkedin-data-api) (both have free tiers) |
+| `RAPIDAPI_KEY` | [RapidAPI](https://rapidapi.com) — subscribe to [Medium API](https://rapidapi.com/nishujain199719-vgIfuFHZxVZ/api/medium2) (free tier) |
+| `LINKEDIN_CLIENT_ID` | Create app at [linkedin.com/developers](https://linkedin.com/developers/) — request "Sign In with LinkedIn using OpenID Connect" and "Share on LinkedIn" products |
+| `LINKEDIN_CLIENT_SECRET` | From the same LinkedIn Developer app |
 | `TELEGRAM_BOT_TOKEN` | Create a bot via [@BotFather](https://t.me/BotFather) on Telegram |
 | `TELEGRAM_CHAT_ID` | Send a message to your bot, then visit `https://api.telegram.org/bot<TOKEN>/getUpdates` |
 
@@ -136,13 +135,18 @@ curl -X POST http://localhost:8081/v1/stream \
 | `get_article_stats` | Deep stats for a single article |
 | `get_follower_count` | Quick follower/following check |
 
-### LinkedIn MCP Server
+### LinkedIn ([quinnjr/linkedin-mcp](https://github.com/quinnjr/linkedin-mcp))
+
+Uses LinkedIn's official API via OAuth 2.0. Runs as stdio subprocess inside the agent.
 
 | Tool | Description |
 |------|------------|
-| `get_linkedin_profile` | Name, headline, followers, connections |
-| `get_linkedin_recent_posts` | Recent posts with reactions, comments, shares |
-| `get_linkedin_follower_count` | Quick follower/connection check |
+| `get_linkedin_profile` | Full profile data |
+| `get_linkedin_posts` | Posts with engagement metrics |
+| `get_linkedin_connections` | Network connections |
+| `share_linkedin_post` | Create new LinkedIn posts |
+| `search_linkedin_people` | Find professionals by keyword |
+| + 13 profile management tools | Skills, positions, education, certifications |
 
 ## Notifications
 

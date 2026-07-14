@@ -5,8 +5,8 @@ PLATFORM_TOOL_HINTS: dict[str, str] = {
         "**Medium:** get_user_profile, get_all_articles, get_article_stats, get_follower_count"
     ),
     "linkedin": (
-        "**LinkedIn:** get_linkedin_profile, get_linkedin_recent_posts, "
-        "get_linkedin_follower_count"
+        "**LinkedIn** (via linkedin-mcp): get_linkedin_profile, get_linkedin_posts, "
+        "get_linkedin_connections, share_linkedin_post, search_linkedin_people"
     ),
     "youtube": (
         "**YouTube:** get_channel_stats, get_recent_videos, get_video_analytics"

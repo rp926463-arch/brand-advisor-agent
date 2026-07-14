@@ -1,4 +1,5 @@
 import json
+import os
 
 from pydantic import Field
 from pydantic_settings import BaseSettings
@@ -13,13 +14,26 @@ class Settings(BaseSettings):
     llm_model: str = Field(default="gemini-2.5-flash", alias="LLM_MODEL")
     llm_temperature: float = Field(default=0.3, alias="LLM_TEMPERATURE")
 
-    # Platform MCP servers — JSON string: [{"name": "medium", "url": "http://..."}]
-    # Each entry becomes a connection in MultiServerMCPClient.
-    # To add a new platform, just append to this list and deploy its MCP server.
+    # Platform MCP servers — JSON array supporting two transport types:
+    #
+    # HTTP (for custom FastMCP servers like Medium):
+    #   {"name":"medium", "url":"http://...", "transport":"streamable_http"}
+    #
+    # Stdio (for npm/CLI-based MCP servers like quinnjr/linkedin-mcp):
+    #   {"name":"linkedin", "transport":"stdio",
+    #    "command":"npx", "args":["-y","@pegasusheavy/linkedin-mcp"],
+    #    "env":{"LINKEDIN_ACCESS_TOKEN":"..."}}
+    #
+    # To add a new platform, append to this list and deploy its MCP server.
     mcp_servers: str = Field(
-        default='[{"name":"medium","url":"http://localhost:5001/mcp/"},{"name":"linkedin","url":"http://localhost:5002/mcp/"}]',
+        default='[{"name":"medium","url":"http://localhost:5001/mcp/","transport":"streamable_http"}]',
         alias="MCP_SERVERS",
     )
+
+    # LinkedIn (quinnjr/linkedin-mcp) — used to build the stdio config
+    linkedin_client_id: str = Field(default="", alias="LINKEDIN_CLIENT_ID")
+    linkedin_client_secret: str = Field(default="", alias="LINKEDIN_CLIENT_SECRET")
+    linkedin_access_token: str = Field(default="", alias="LINKEDIN_ACCESS_TOKEN")
 
     postgres_user: str = Field(default="brand_advisor", alias="POSTGRES_USER")
     postgres_password: str = Field(default="brand_advisor_dev", alias="POSTGRES_PASSWORD")
@@ -37,16 +51,39 @@ class Settings(BaseSettings):
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
 
-    def get_mcp_server_configs(self) -> dict[str, dict[str, str]]:
-        """Parse MCP_SERVERS JSON into MultiServerMCPClient config dict."""
+    def get_mcp_server_configs(self) -> dict[str, dict[str, object]]:
+        """Parse MCP_SERVERS JSON into MultiServerMCPClient config dict.
+
+        Supports two transport types:
+        - "streamable_http": connects to an HTTP MCP server (url required)
+        - "stdio": spawns a CLI MCP server as a subprocess (command required)
+        """
         servers = json.loads(self.mcp_servers)
-        return {
-            s["name"]: {"url": s["url"], "transport": "streamable_http"}
-            for s in servers
-        }
+        configs: dict[str, dict[str, object]] = {}
+
+        for s in servers:
+            name = s["name"]
+            transport = s.get("transport", "streamable_http")
+
+            if transport == "stdio":
+                env = dict(os.environ)
+                env.update(s.get("env", {}))
+                configs[name] = {
+                    "command": s["command"],
+                    "args": s.get("args", []),
+                    "transport": "stdio",
+                    "env": env,
+                }
+            else:
+                configs[name] = {
+                    "url": s["url"],
+                    "transport": "streamable_http",
+                }
+
+        return configs
 
     def get_platform_names(self) -> list[str]:
-        """Return list of configured platform names (e.g. ['medium', 'linkedin'])."""
+        """Return list of configured platform names."""
         servers = json.loads(self.mcp_servers)
         return [s["name"] for s in servers]
 

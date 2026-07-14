@@ -32,21 +32,8 @@ services:
       postgres:
         condition: service_healthy
 
-  linkedin-mcp-server:
-    build:
-      context: .
-      dockerfile: Containerfile.mcp
-      args:
-        MCP_PACKAGE: linkedin_mcp_server
-    env_file: .env
-    environment:
-      LINKEDIN_MCP_HOST: "0.0.0.0"
-      LINKEDIN_MCP_PORT: "5002"
-    ports:
-      - "5002:5002"
-    depends_on:
-      postgres:
-        condition: service_healthy
+  # LinkedIn uses quinnjr/linkedin-mcp via stdio transport inside the agent.
+  # No separate container needed — the agent spawns it as a subprocess via npx.
 
   brand-advisor-agent:
     build:
@@ -56,7 +43,7 @@ services:
     environment:
       AGENT_HOST: "0.0.0.0"
       AGENT_PORT: "8081"
-      MCP_SERVERS: '[{"name":"medium","url":"http://medium-mcp-server:5001/mcp/"},{"name":"linkedin","url":"http://linkedin-mcp-server:5002/mcp/"}]'
+      MCP_SERVERS: '[{"name":"medium","url":"http://medium-mcp-server:5001/mcp/","transport":"streamable_http"},{"name":"linkedin","transport":"stdio","command":"npx","args":["-y","@pegasusheavy/linkedin-mcp"]}]'
       POSTGRES_HOST: postgres
       USE_INMEMORY_SAVER: "false"
     ports:
@@ -66,8 +53,6 @@ services:
         condition: service_healthy
       medium-mcp-server:
         condition: service_started
-      linkedin-mcp-server:
-        condition: service_started
 
   notification-service:
     build:
@@ -76,14 +61,11 @@ services:
     env_file: .env
     environment:
       MEDIUM_MCP_SERVER_URL: "http://medium-mcp-server:5001/mcp/"
-      LINKEDIN_MCP_SERVER_URL: "http://linkedin-mcp-server:5002/mcp/"
       POSTGRES_HOST: postgres
     depends_on:
       postgres:
         condition: service_healthy
       medium-mcp-server:
-        condition: service_started
-      linkedin-mcp-server:
         condition: service_started
 
 volumes:
