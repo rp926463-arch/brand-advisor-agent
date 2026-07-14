@@ -41,7 +41,10 @@ if prompt := st.chat_input("Ask your brand advisor..."):
                 for line in resp.iter_lines():
                     if not line.startswith("data: "):
                         continue
-                    data = json.loads(line[6:])
+                    raw = line[6:]
+                    if raw == "[DONE]":
+                        break
+                    data = json.loads(raw)
 
                     if data["type"] == "token":
                         full_response += data["content"]
@@ -49,10 +52,12 @@ if prompt := st.chat_input("Ask your brand advisor..."):
                         st.session_state.thread_id = data.get(
                             "thread_id", st.session_state.thread_id
                         )
-                    elif data["type"] == "done":
-                        st.session_state.thread_id = data.get(
-                            "thread_id", st.session_state.thread_id
-                        )
+                    elif data["type"] == "message":
+                        content = data.get("content", {})
+                        if content.get("type") == "tool_call":
+                            placeholder.markdown(
+                                full_response + f"\n\n*Calling {content['name']}...*"
+                            )
 
         placeholder.markdown(full_response)
         st.session_state.messages.append({"role": "assistant", "content": full_response})

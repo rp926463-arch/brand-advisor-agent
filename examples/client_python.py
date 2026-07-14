@@ -22,14 +22,22 @@ async def chat(message: str, thread_id: str | None = None) -> str | None:
             async for line in resp.aiter_lines():
                 if not line.startswith("data: "):
                     continue
-                data = json.loads(line[6:])
+                raw = line[6:]
+                if raw == "[DONE]":
+                    print()
+                    break
+                data = json.loads(raw)
 
                 if data["type"] == "token":
                     print(data["content"], end="", flush=True)
                     returned_thread_id = data.get("thread_id", returned_thread_id)
-                elif data["type"] == "done":
+                elif data["type"] == "message":
+                    content = data.get("content", {})
+                    if content.get("type") == "tool_call":
+                        print(f"\n  [calling {content['name']}...]", flush=True)
+                    elif content.get("type") == "tool_result":
+                        print(f"  [got result from {content['name']}]", flush=True)
                     returned_thread_id = data.get("thread_id", returned_thread_id)
-                    print()
                 elif data["type"] == "error":
                     print(f"\n[ERROR] {data['content']}", file=sys.stderr)
 

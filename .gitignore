@@ -8,3 +8,5 @@ uv.lock
 .ruff_cache/
 .mypy_cache/
 .pytest_cache/
+brand_advisor_ui/node_modules/
+brand_advisor_ui/dist/

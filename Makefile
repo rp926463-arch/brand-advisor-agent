@@ -16,6 +16,12 @@ local-agent:
 local-notifier:
 	uv run python -m notification_service.main
 
+install-ui:
+	cd brand_advisor_ui && npm install
+
+local-ui:
+	cd brand_advisor_ui && npm run dev
+
 container:
 	podman compose up --build
 

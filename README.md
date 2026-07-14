@@ -5,37 +5,40 @@ AI-powered personal brand growth system that monitors your LinkedIn and Medium p
 ## Architecture
 
 ```
-┌─────────────────────┐
-│  CLI / Streamlit UI  │
-└─────────┬───────────┘
-          │ HTTP SSE
-          v
-┌─────────────────────┐       MCP (HTTP)       ┌──────────────────┐
-│  Brand Advisor Agent │──────────────────────►│ Medium MCP Server │ :5001
-│  (LangGraph + Gemini)│                        │ (FastMCP)         │
-│  Port 8081           │                        └────────┬──────────┘
-│                      │                                 │ RapidAPI
-│  ┌────────────────┐  │                                 v
-│  │ linkedin-mcp   │  │                     Unofficial Medium API
-│  │ (stdio, npx)   │  │
-│  └────────────────┘  │
+┌──────────────────────┐
+│   Brand Advisor UI    │ :8080
+│  React 19 + Fastify  │
+│  (Chat, Tool Cards)  │
 └─────────┬────────────┘
+          │ /api/* proxy
+          v
+┌──────────────────────┐      MCP (HTTP)       ┌──────────────────┐
+│  Brand Advisor Agent  │─────────────────────►│ Medium MCP Server │ :5001
+│  (LangGraph + Gemini) │                       │ (FastMCP)         │
+│  Port 8081            │                       └────────┬──────────┘
+│                       │                                │ RapidAPI
+│  ┌─────────────────┐  │                                v
+│  │  linkedin-mcp   │  │                    Unofficial Medium API
+│  │  (stdio, npx)   │  │
+│  └─────────────────┘  │
+└─────────┬─────────────┘
           │ PostgreSQL
           v
-┌─────────────────────┐     ┌──────────────────┐
-│     PostgreSQL       │     │ Notification Svc  │
-│  - checkpoints       │     │ APScheduler +     │
-│  - metrics_snapshots │     │ Telegram Bot API  │
-│  - article_metrics   │     └──────────────────┘
-│  - content_calendar  │
-└─────────────────────┘
+┌──────────────────────┐     ┌──────────────────┐
+│     PostgreSQL        │     │ Notification Svc  │
+│  - checkpoints        │     │ APScheduler +     │
+│  - metrics_snapshots  │     │ Telegram Bot API  │
+│  - article_metrics    │     └──────────────────┘
+│  - content_calendar   │
+└──────────────────────┘
 ```
 
-Four services orchestrated by Docker Compose:
+Five services orchestrated by Docker Compose:
 
 | Service | Port | Purpose |
 |---------|------|---------|
-| **Brand Advisor Agent** | 8081 | LangGraph ReAct agent with Gemini Pro, SSE streaming. Runs [linkedin-mcp](https://github.com/quinnjr/linkedin-mcp) as stdio subprocess for LinkedIn access via official API. |
+| **Brand Advisor UI** | 8080 | React chat interface with Fastify BFF — streaming messages, tool call visualization, thread history |
+| **Brand Advisor Agent** | 8081 | LangGraph ReAct agent with Gemini, SSE streaming. Runs [linkedin-mcp](https://github.com/quinnjr/linkedin-mcp) as stdio subprocess for LinkedIn access via official API. |
 | **Medium MCP Server** | 5001 | 4 MCP tools for Medium analytics via RapidAPI |
 | **Notification Service** | — | Telegram reminders (daily post/engage, weekly report) |
 | **PostgreSQL** | 5432 | Conversation checkpoints + metrics tracking |
@@ -44,16 +47,17 @@ Four services orchestrated by Docker Compose:
 
 ### Prerequisites
 
-- Python 3.12+
-- [uv](https://docs.astral.sh/uv/) package manager
-- Docker/Podman (for containerized setup)
+- Python 3.12+, [uv](https://docs.astral.sh/uv/)
+- Node.js 22+, npm
+- Docker or Podman
 
 ### 1. Clone and install
 
 ```bash
 git clone https://github.com/rp926463-arch/brand-advisor-agent.git
 cd brand-advisor-agent
-make install
+make install       # Python dependencies
+make install-ui    # UI dependencies
 ```
 
 ### 2. Configure API keys
@@ -78,38 +82,39 @@ Edit `.env` and fill in:
 **Option A — Docker Compose (recommended)**
 
 ```bash
-make container
+make container      # starts all 5 services
 ```
+
+Open **http://localhost:8080** to use the chat UI.
 
 **Option B — Run services locally**
 
-Start each in a separate terminal:
-
 ```bash
-make local-medium     # Medium MCP server on :5001
-make local-linkedin   # LinkedIn MCP server on :5002
-make local-agent      # Brand Advisor agent on :8081
-make local-notifier   # Notification scheduler
+# Terminal 1 — Medium MCP server
+make local-medium       # :5001
+
+# Terminal 2 — Agent
+make local-agent        # :8081
+
+# Terminal 3 — UI (Vite + Fastify BFF)
+make local-ui           # Vite on :5173, BFF on :8080
+
+# Terminal 4 (optional) — Notification service
+make local-notifier
 ```
+
+Open **http://localhost:5173** for the dev UI.
 
 ### 4. Chat with your advisor
 
-**CLI client:**
+The UI provides quick-action buttons for common tasks, or type any question. You can also use the CLI or API directly:
 
 ```bash
+# CLI client
 uv run python examples/client_python.py
-```
 
-**Streamlit UI:**
-
-```bash
-uv run streamlit run examples/streamlit_app.py
-```
-
-**Direct API call:**
-
-```bash
-curl -X POST http://localhost:8081/v1/stream \
+# Direct API call
+curl -N -X POST http://localhost:8081/v1/stream \
   -H "Content-Type: application/json" \
   -d '{"message": "How are my Medium articles performing?", "user_id": "roshan"}'
 ```
@@ -197,28 +202,36 @@ See [`_platform_template/README.md`](_platform_template/README.md) for the full 
 ## Project Structure
 
 ```
-brand-advisor-agent/
-├── brand_advisor_agent/       # LangGraph agent (Gemini Pro + MCP)
+brand-advisor/
+├── brand_advisor_agent/       # LangGraph ReAct agent service
 │   └── src/
 │       ├── core/
-│       │   ├── agent.py       # Agent setup, MCP connection
-│       │   └── prompt.py      # Dynamic system prompt
+│       │   ├── agent.py           # Agent factory, MCP client, checkpointer
+│       │   ├── agent_manager.py   # Stream orchestration, SSE emitter
+│       │   ├── prompt.py          # Dynamic system prompt
+│       │   ├── storage.py         # ThreadRegistry, checkpointer helpers
+│       │   └── exceptions.py      # Structured error types
 │       └── routes/
-│           └── stream.py      # SSE streaming endpoint
+│           ├── stream.py          # POST /v1/stream
+│           ├── history.py         # GET  /v1/history/:threadId
+│           └── threads.py         # GET  /v1/threads/:userId
+├── brand_advisor_ui/          # React chat UI + Fastify BFF
+│   ├── server/                    # BFF — proxies to agent backend
+│   └── src/
+│       ├── components/            # AppLayout, Sidebar, MessageBubble, etc.
+│       ├── hooks/                 # useDataStream (SSE), useChatHistory
+│       ├── context/               # ChatContext (useReducer state)
+│       └── pages/                 # HomePage, ChatPage
 ├── medium_mcp_server/         # Medium analytics MCP server
 │   └── src/
-│       ├── client/            # RapidAPI client wrapper
-│       └── tools/             # 4 MCP tools
-├── linkedin_mcp_server/       # LinkedIn analytics MCP server
-│   └── src/
-│       ├── client/            # RapidAPI client wrapper
-│       └── tools/             # 3 MCP tools
-├── notification_service/      # Telegram bot + scheduler
+│       ├── client/                # RapidAPI client wrapper
+│       └── tools/                 # 4 MCP tools
+├── notification_service/      # Telegram bot + APScheduler
 ├── _platform_template/        # Copy this to add a new platform
 ├── db/migrations/             # PostgreSQL schema
 ├── examples/                  # CLI client + Streamlit UI
 ├── compose.yaml               # All 5 services
-└── pyproject.toml             # Single monorepo build
+└── pyproject.toml             # Python monorepo build config
 ```
 
 ## Configuration
@@ -228,7 +241,7 @@ All config is via environment variables (see [`.env.example`](.env.example)):
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `GOOGLE_API_KEY` | — | Gemini API key |
-| `LLM_MODEL` | `gemini-2.5-flash` | LLM model (`gemini-2.5-pro`, `gemini-2.5-flash`, etc.) |
+| `LLM_MODEL` | `gemini-3.1-flash-lite-preview` | Gemini model ID |
 | `MCP_SERVERS` | Medium + LinkedIn | JSON array of `{"name", "url"}` for platform MCP servers |
 | `RAPIDAPI_KEY` | — | Shared key for Medium and LinkedIn APIs |
 | `MEDIUM_USERNAME` | — | Your Medium username |
@@ -239,12 +252,19 @@ All config is via environment variables (see [`.env.example`](.env.example)):
 
 ## Tech Stack
 
-- **Agent:** [LangGraph](https://github.com/langchain-ai/langgraph) + [Gemini Pro](https://ai.google.dev/)
+- **Agent:** [LangGraph](https://github.com/langchain-ai/langgraph) + [Gemini](https://ai.google.dev/)
 - **MCP:** [FastMCP](https://github.com/jlowin/fastmcp) + [langchain-mcp-adapters](https://github.com/langchain-ai/langchain-mcp-adapters)
-- **API:** [FastAPI](https://fastapi.tiangolo.com/) + [Uvicorn](https://www.uvicorn.org/)
+- **Agent API:** [FastAPI](https://fastapi.tiangolo.com/) + [Uvicorn](https://www.uvicorn.org/)
+- **UI:** React 19 + Vite 6 + TypeScript + Tailwind CSS
+- **BFF:** [Fastify](https://fastify.dev/) 5
 - **Notifications:** [APScheduler](https://apscheduler.readthedocs.io/) + Telegram Bot API
 - **Database:** PostgreSQL 16
-- **Build:** [Hatchling](https://hatch.pypa.io/) + [uv](https://docs.astral.sh/uv/)
+- **Build:** [Hatchling](https://hatch.pypa.io/) + [uv](https://docs.astral.sh/uv/) (Python), npm (UI)
+
+## Documentation
+
+- [DEVELOPMENT.md](DEVELOPMENT.md) — Local setup, architecture details, streaming protocol, gotchas
+- [CONTRIBUTORS.md](CONTRIBUTORS.md) — How to contribute, conventions, areas for contribution
 
 ## License
 

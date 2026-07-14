@@ -54,6 +54,19 @@ services:
       medium-mcp-server:
         condition: service_started
 
+  brand-advisor-ui:
+    build:
+      context: ./brand_advisor_ui
+      dockerfile: Containerfile
+    environment:
+      AGENT_HOST: "http://brand-advisor-agent:8081"
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      brand-advisor-agent:
+        condition: service_started
+
   notification-service:
     build:
       context: .
