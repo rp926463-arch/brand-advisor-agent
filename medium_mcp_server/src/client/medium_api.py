@@ -22,27 +22,27 @@ class MediumAPIClient:
     async def get_user_id(self, username: str) -> str:
         resp = await self._client.get(f"/user/id_for/{username}")
         resp.raise_for_status()
-        return resp.json()["id"]
+        return str(resp.json()["id"])
 
     async def get_user(self, user_id: str) -> dict[str, Any]:
         resp = await self._client.get(f"/user/{user_id}")
         resp.raise_for_status()
-        return resp.json()
+        return dict(resp.json())
 
     async def get_user_articles(self, user_id: str) -> list[str]:
         resp = await self._client.get(f"/user/{user_id}/articles")
         resp.raise_for_status()
-        return resp.json().get("associated_articles", [])
+        return list(resp.json().get("associated_articles", []))
 
     async def get_article(self, article_id: str) -> dict[str, Any]:
         resp = await self._client.get(f"/article/{article_id}")
         resp.raise_for_status()
-        return resp.json()
+        return dict(resp.json())
 
     async def get_top_articles(self, user_id: str) -> list[str]:
         resp = await self._client.get(f"/user/{user_id}/top_articles")
         resp.raise_for_status()
-        return resp.json().get("top_articles", [])
+        return list(resp.json().get("top_articles", []))
 
     async def close(self) -> None:
         await self._client.aclose()

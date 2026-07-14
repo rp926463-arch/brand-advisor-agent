@@ -23,7 +23,7 @@ class PlatformAPIClient:
         """TODO: Implement profile fetch."""
         resp = await self._client.get(f"/users/{user_id}")
         resp.raise_for_status()
-        return resp.json()
+        return dict(resp.json())
 
     async def close(self) -> None:
         await self._client.aclose()

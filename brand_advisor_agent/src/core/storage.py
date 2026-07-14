@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -18,7 +18,7 @@ class ThreadRegistry:
         summary = ThreadSummary(
             thread_id=thread_id,
             title=title or "New conversation",
-            created_at=datetime.now(timezone.utc).isoformat(),
+            created_at=datetime.now(UTC).isoformat(),
             user_id=user_id,
         )
         self._threads[thread_id] = summary

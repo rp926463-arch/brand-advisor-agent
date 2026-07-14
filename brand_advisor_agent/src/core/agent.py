@@ -44,7 +44,7 @@ async def get_brand_advisor_agent() -> AsyncIterator[Any]:
     async with _get_checkpointer() as checkpointer:
         tools = []
         try:
-            client = MultiServerMCPClient(mcp_configs)
+            client = MultiServerMCPClient(mcp_configs)  # type: ignore[arg-type]
             tools = await client.get_tools()
             logger.info(
                 "MCP tools loaded",
